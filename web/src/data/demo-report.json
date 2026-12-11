@@ -1,0 +1,39 @@
+{
+  "scan_metadata": {
+    "is_demo": true,
+    "target_ip": "192.0.2.10",
+    "scan_timestamp": "2026-12-11T10:00:00-06:00"
+  },
+  "statistics": {
+    "total_scanned": 3,
+    "open_count": 2,
+    "closed_count": 1,
+    "filtered_count": 0,
+    "error_count": 0
+  },
+  "open_ports_details": [
+    { "port": 23, "state": "open", "service": "Telnet" },
+    { "port": 80, "state": "open", "service": "HTTP" }
+  ],
+  "closed_ports": [3389],
+  "security_analysis": {
+    "risk_level": "ALTO",
+    "total_risks": 2,
+    "alerts": [
+      {
+        "port": 23,
+        "service": "Telnet",
+        "risk": "ALTO",
+        "message": "El puerto 23 figura abierto. Si usa Telnet, las credenciales podrían viajar sin cifrar. El puerto por sí solo no confirma qué servicio está activo.",
+        "recommendation": "Paso 1. Revisá la configuración de acceso remoto. Si Telnet está activo, comprobá que tengas una alternativa cifrada antes de desactivarlo."
+      },
+      {
+        "port": 80,
+        "service": "HTTP",
+        "risk": "MEDIO",
+        "message": "El puerto 80 figura abierto. Si un formulario envía datos por HTTP, podrían quedar expuestos. El reporte no indica si el sitio redirige a HTTPS.",
+        "recommendation": "Paso 2. Revisá que el sitio redirija a HTTPS antes de solicitar datos y que los formularios también usen HTTPS."
+      }
+    ]
+  }
+}

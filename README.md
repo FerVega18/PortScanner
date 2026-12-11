@@ -284,8 +284,22 @@ That folder is excluded from Git so local scan output is not committed.
 
 ### React Report Viewer
 
+The viewer displays HIGH/ALTO, MEDIUM/MEDIO and LOW/BAJO as **Alto**,
+**Medio** and **Bajo** in both the summary and alerts. Missing and unknown
+levels (including CRITICAL) display as **Sin clasificar**. Export preserves
+the original report values and alert order.
+
+Select **Iniciar evaluación de demostración** to explore a bundled synthetic
+report without scanning a device. The two recommendations are ordered manually
+by priority. The viewer preserves the demo label when you download and reopen
+the JSON through its `scan_metadata.is_demo` flag.
+
 The web viewer lets you select a JSON report and displays its scan summary or
 an error if the file is invalid. The report is read locally in the browser.
+Select **Descargar reporte JSON** to save a formatted copy of a valid report.
+The viewer suggests a name such as `scan_report_127_0_0_1_2026-12-11.json`
+using the target IP and scan date. If unavailable, it uses the original
+JSON filename when safe or `scan_report.json`.
 
 ```bash
 cd web

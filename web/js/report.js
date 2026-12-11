@@ -117,3 +117,32 @@ export function parseReportJson(contents) {
 
   return report;
 }
+
+/**
+ * @param {object} report - Validated report from the viewer.
+ * @returns {string} Readable JSON for download.
+ */
+export function serializeReportJson(report) {
+  return JSON.stringify(report, null, 2);
+}
+
+/**
+ * Keep the scan's calendar date without converting it to browser time.
+ * @param {{target_ip: string, scan_timestamp?: string}} metadata - Scan metadata.
+ * @param {string} filename - Original file name, if available.
+ * @returns {string} Suggested JSON download name.
+ */
+export function reportFilename(metadata, filename = "") {
+  const ip = metadata.target_ip.replace(/\./g, "_").replace(/:/g, "_");
+  const date = metadata.scan_timestamp?.match(/^(\d{4}-\d{2}-\d{2})(?:T|$)/)?.[1];
+  if (
+    /^[a-fA-F0-9_]{1,45}$/.test(ip) &&
+    date &&
+    Number.isFinite(Date.parse(date)) &&
+    new Date(date).toISOString().startsWith(date)
+  ) {
+    return "scan_report_" + ip + "_" + date + ".json";
+  }
+
+  return /^[\w .-]+\.json$/i.test(filename) ? filename : "scan_report.json";
+}

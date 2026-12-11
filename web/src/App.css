@@ -30,11 +30,11 @@ Class map:
 .report-viewer__filename: Selected file name.
 .report-viewer__message, __message--error: Status and validation feedback.
 .report-viewer__report, __report-heading, __target, __timestamp: Report header.
-.report-viewer__risk-badge, __risk-badge--high/medium/low/sin-datos: Aggregate risk.
+.report-viewer__risk-badge: Summary and alert risks. Unknown uses the base style.
 .report-viewer__stats, __stat, __stat-label, __stat-value: Scan counters.
 .report-viewer__alerts, __alerts-heading, __alert-count: Alert section heading.
 .report-viewer__alert-list, __alert, __alert-heading: Alert list structure.
-.report-viewer__alert-title, __alert-risk, __alert-description: Alert details.
+.report-viewer__alert-title, __alert-description: Alert details.
 .report-viewer__alert-recommendation: Recommended follow-up for an alert.
 .report-viewer__muted: Secondary text used throughout the report viewer.
 
@@ -189,10 +189,21 @@ Styleguide 1.2
   padding: 1.5rem;
 }
 
+.report-viewer__upload + .report-viewer__upload {
+  margin-top: 1rem;
+}
+
 .report-viewer__upload-copy .report-viewer__muted {
   margin-bottom: 0;
 }
 
+/* Shared controls for opening and downloading local reports. */
+.report-viewer__download {
+  margin-top: 1rem;
+}
+
+.report-viewer__demo,
+.report-viewer__download,
 .report-viewer__file-picker {
   display: inline-flex;
   min-height: 46px;
@@ -209,11 +220,20 @@ Styleguide 1.2
   transition: background 150ms ease, transform 150ms ease;
 }
 
+.report-viewer__demo:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.report-viewer__demo:enabled:hover,
+.report-viewer__download:hover,
 .report-viewer__file-picker:hover {
   transform: translateY(-1px);
   background: var(--primary-hover-color);
 }
 
+.report-viewer__demo:focus-visible,
+.report-viewer__download:focus-visible,
 .report-viewer__file-picker:focus-within {
   outline: 3px solid rgb(119 168 255 / 45%);
   outline-offset: 3px;
@@ -402,12 +422,6 @@ Styleguide 1.4
 
 .report-viewer__alert-heading {
   margin-bottom: 0.65rem;
-}
-
-.report-viewer__alert-risk {
-  color: #f5d28a;
-  font-size: 0.8rem;
-  font-weight: 700;
 }
 
 .report-viewer__alert-description,

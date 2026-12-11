@@ -1,7 +1,22 @@
 import { useState } from "react";
 
-import { parseReportJson } from "../js/report.js";
+import { parseReportJson, reportFilename, serializeReportJson } from "../js/report.js";
+import { getRiskLabel, normalizeRisk } from "../js/risk.js";
+import demoJson from "./data/demo-report.json?raw";
 import "./App.css";
+
+/**
+ * @param {{value?: string, summary?: boolean}} props - Report risk and context.
+ * @returns {import("react").ReactElement} Localized risk badge.
+ */
+function RiskBadge({ value, summary = false }) {
+  const modifier = normalizeRisk(value).toLowerCase();
+  return (
+    <span className={`report-viewer__risk-badge report-viewer__risk-badge--${modifier}`}>
+      {summary && "Riesgo: "}{getRiskLabel(value)}
+    </span>
+  );
+}
 
 const statistics = [
   { key: "total_scanned", label: "Puertos revisados" },
@@ -48,6 +63,18 @@ function App() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  /** Load the bundled example through the same validator as uploaded files. */
+  function handleDemo() {
+    setFilename("");
+    setError("");
+    try {
+      setReport(parseReportJson(demoJson));
+    } catch {
+      setReport(null);
+      setError("No se pudo abrir la demostración. Podés cargar un reporte JSON.");
+    }
+  }
+
   /**
    * Read the selected file and update the view from validated React state.
    *
@@ -83,9 +110,27 @@ function App() {
     }
   }
 
+  /** Download the current report locally and release the temporary URL. */
+  function handleDownloadReport() {
+    try {
+      const blob = new Blob([serializeReportJson(report)], {
+        type: "application/json;charset=utf-8",
+      });
+      const link = document.createElement("a");
+      link.download = reportFilename(report.scan_metadata, filename);
+      link.href = URL.createObjectURL(blob);
+      try {
+        link.click();
+        setError("");
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      }
+    } catch {
+      setError("No se pudo preparar la descarga. Volvé a cargar el reporte.");
+    }
+  }
+
   const alertCount = report?.security_analysis.alerts.length ?? 0;
-  const riskLevel = report?.security_analysis.risk_level ?? "SIN DATOS";
-  const riskModifier = riskLevel.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
 
   return (
     <main className="report-viewer">
@@ -93,10 +138,29 @@ function App() {
         <p className="report-viewer__eyebrow">PORTSCANNER / VISOR LOCAL</p>
         <h1 className="report-viewer__title">Reportes de escaneo</h1>
         <p className="report-viewer__intro">
-          Seleccioná un archivo JSON para consultar el resumen del escaneo y sus
-          alertas.
+          Explorá un ejemplo o abrí tu propio reporte para consultar los hallazgos
+          y las recomendaciones.
         </p>
       </header>
+
+      <section className="report-viewer__upload" aria-labelledby="demo-title">
+        <div className="report-viewer__upload-copy">
+          <h2 className="report-viewer__section-title" id="demo-title">
+            Evaluación de ejemplo
+          </h2>
+          <p className="report-viewer__muted">
+            Usá datos sintéticos para practicar sin escanear ningún equipo.
+          </p>
+        </div>
+        <button
+          type="button"
+          className="report-viewer__demo"
+          onClick={handleDemo}
+          disabled={isLoading}
+        >
+          Iniciar evaluación de demostración
+        </button>
+      </section>
 
       <section
         className="report-viewer__upload"
@@ -141,19 +205,26 @@ function App() {
         <section className="report-viewer__report" aria-live="polite">
           <div className="report-viewer__report-heading">
             <div>
-              <p className="report-viewer__eyebrow">RESUMEN DEL ESCANEO</p>
+              <p className="report-viewer__eyebrow">
+                {report.scan_metadata.is_demo === true
+                  ? "Modo Demostración — Datos Sintéticos"
+                  : "RESUMEN DEL ESCANEO"}
+              </p>
               <h2 className="report-viewer__target">
                 {report.scan_metadata.target_ip}
               </h2>
               <p className="report-viewer__timestamp report-viewer__muted">
                 {formatTimestamp(report.scan_metadata.scan_timestamp)}
               </p>
+              <button
+                type="button"
+                className="report-viewer__download"
+                onClick={handleDownloadReport}
+              >
+                Descargar reporte JSON
+              </button>
             </div>
-            <span
-              className={`report-viewer__risk-badge report-viewer__risk-badge--${riskModifier}`}
-            >
-              Riesgo: {riskLevel}
-            </span>
+            <RiskBadge value={report.security_analysis.risk_level} summary />
           </div>
 
           <div className="report-viewer__stats">
@@ -198,9 +269,7 @@ function App() {
                         Puerto {alert.port ?? "desconocido"} ·{" "}
                         {alert.service ?? "Servicio desconocido"}
                       </strong>
-                      <span className="report-viewer__alert-risk">
-                        {alert.risk ?? "Riesgo sin clasificar"}
-                      </span>
+                      <RiskBadge value={alert.risk} />
                     </div>
                     {alert.message && (
                       <p className="report-viewer__alert-description">
