@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { parseReportJson, reportFilename, serializeReportJson } from "../js/report.js";
 import { getRiskLabel, normalizeRisk } from "../js/risk.js";
+import { buildRemediationPlan } from "../js/remediation.js";
 import demoJson from "./data/demo-report.json?raw";
 import "./App.css";
 
@@ -15,6 +16,41 @@ function RiskBadge({ value, summary = false }) {
     <span className={`report-viewer__risk-badge report-viewer__risk-badge--${modifier}`}>
       {summary && "Riesgo: "}{getRiskLabel(value)}
     </span>
+  );
+}
+
+/**
+ * @param {{alerts: Array<{risk?: string, recommendation?: string}>}} props - Report alerts.
+ * @returns {import("react").ReactElement} Prioritized actions linked to findings.
+ */
+function RemediationPlan({ alerts }) {
+  const groups = buildRemediationPlan(alerts);
+  return (
+    <section className="report-viewer__plan" aria-labelledby="plan-title">
+      <h3 className="report-viewer__section-title" id="plan-title">
+        Plan de remediación
+      </h3>
+      {groups.length === 0 && (
+        <p className="report-viewer__muted">
+          Este reporte no incluye recomendaciones de remediación.
+        </p>
+      )}
+      {groups.map(({ risk, actions }) => (
+        <div key={risk}>
+          <h4>
+            {risk === "UNKNOWN" ? "Revisión pendiente" : <RiskBadge value={risk} />}
+          </h4>
+          <ul className="report-viewer__alert-list">
+            {actions.map(({ finding, text }) => (
+              <li key={finding}>
+                {text}
+                <a href={`#finding-${finding}`}>Ver hallazgo #{finding}</a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -240,6 +276,8 @@ function App() {
             ))}
           </div>
 
+          <RemediationPlan alerts={report.security_analysis.alerts} />
+
           <section
             className="report-viewer__alerts"
             aria-labelledby="alerts-title"
@@ -262,11 +300,13 @@ function App() {
                 {report.security_analysis.alerts.map((alert, index) => (
                   <li
                     className="report-viewer__alert"
+                    id={`finding-${index + 1}`}
+                    tabIndex={-1}
                     key={`${alert.port ?? "alerta"}-${index}`}
                   >
                     <div className="report-viewer__alert-heading">
                       <strong className="report-viewer__alert-title">
-                        Puerto {alert.port ?? "desconocido"} ·{" "}
+                        Hallazgo #{index + 1} · Puerto {alert.port ?? "desconocido"} ·{" "}
                         {alert.service ?? "Servicio desconocido"}
                       </strong>
                       <RiskBadge value={alert.risk} />

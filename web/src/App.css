@@ -371,15 +371,40 @@ Markup:
 
 Styleguide 1.4
 */
+.report-viewer__plan,
 .report-viewer__alerts {
   margin-top: 1.75rem;
   padding-top: 1.4rem;
   border-top: 1px solid var(--border-color);
 }
 
+/* Remediation groups and keyboard-accessible links to source findings. */
+.report-viewer__plan h4 {
+  margin: 1.25rem 0 0.5rem;
+}
+
+.report-viewer__plan li {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.report-viewer__plan a {
+  display: block;
+  width: fit-content;
+  color: var(--primary-accent-color);
+}
+
+.report-viewer__alert:target,
+.report-viewer__plan a:focus-visible {
+  outline: 2px solid var(--primary-accent-color);
+  outline-offset: 3px;
+  scroll-margin-top: 1rem;
+}
+
 .report-viewer__alerts-heading,
 .report-viewer__alert-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
