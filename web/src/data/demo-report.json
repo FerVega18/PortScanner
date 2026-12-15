@@ -24,6 +24,9 @@
         "port": 23,
         "service": "Telnet",
         "risk": "ALTO",
+        "observation": "El puerto 23 figura abierto.",
+        "impact": "Si se usa Telnet, las credenciales podrían viajar sin cifrar.",
+        "uncertainty": "El número de puerto no confirma que Telnet esté activo.",
         "message": "El puerto 23 figura abierto. Si usa Telnet, las credenciales podrían viajar sin cifrar. El puerto por sí solo no confirma qué servicio está activo.",
         "recommendation": "Paso 1. Revisá la configuración de acceso remoto. Si Telnet está activo, comprobá que tengas una alternativa cifrada antes de desactivarlo."
       },
@@ -31,6 +34,9 @@
         "port": 80,
         "service": "HTTP",
         "risk": "MEDIO",
+        "observation": "El puerto 80 figura abierto.",
+        "impact": "Si un formulario envía datos por HTTP sin cifrar, otras personas podrían leerlos.",
+        "uncertainty": "El reporte no indica si el sitio redirige a HTTPS antes de solicitar datos.",
         "message": "El puerto 80 figura abierto. Si un formulario envía datos por HTTP, podrían quedar expuestos. El reporte no indica si el sitio redirige a HTTPS.",
         "recommendation": "Paso 2. Revisá que el sitio redirija a HTTPS antes de solicitar datos y que los formularios también usen HTTPS."
       }

@@ -4,6 +4,8 @@ import test from "node:test";
 
 import { parseReportJson, reportFilename, serializeReportJson } from "./report.js";
 import { getRiskLabel } from "./risk.js";
+import { buildFindingDetails } from "./finding.js";
+import { buildRemediationPlan } from "./remediation.js";
 
 const demoUrl = new URL("../src/data/demo-report.json", import.meta.url);
 
@@ -29,6 +31,18 @@ test("demo lists two prioritized recommendations and a closed port", () => {
   assert.equal(demo.statistics.total_scanned, 3);
 });
 
+test("demo cards prefer separate educational details over legacy messages", () => {
+  const demo = parseReportJson(readFileSync(demoUrl, "utf8"));
+  for (const alert of demo.security_analysis.alerts) {
+    const details = buildFindingDetails(alert);
+    assert.equal(details.isReportText, false);
+    for (const field of ["observation", "impact", "uncertainty", "recommendation"]) {
+      assert.ok(alert[field].trim());
+      assert.equal(details[field], alert[field]);
+    }
+  }
+});
+
 const validReport = {
   scan_metadata: { target_ip: "127.0.0.1" },
   statistics: {
@@ -40,6 +54,46 @@ const validReport = {
   },
   security_analysis: { alerts: [] },
 };
+
+test("legacy text is attributed, even with a blank observation", () => {
+  const legacy = { message: "Aviso original", recommendation: "Revisá el servicio." };
+  for (const alert of [legacy, { ...legacy, observation: "  " }]) {
+    const details = buildFindingDetails(alert);
+    assert.equal(details.isReportText, true);
+    assert.equal(details.observation, legacy.message);
+    assert.equal(details.recommendation, legacy.recommendation);
+    assert.match(details.impact, /no detalla/);
+    assert.match(details.uncertainty, /no confirma/);
+  }
+});
+
+test("missing and blank fields produce display text only, never plan actions", () => {
+  const alerts = [{}, { port: 0, service: " ", message: " ", impact: " ",
+    uncertainty: " ", recommendation: " " }];
+  const json = JSON.stringify({ ...validReport, security_analysis: { alerts } });
+  const report = parseReportJson(json);
+  const cards = report.security_analysis.alerts.map(buildFindingDetails);
+  assert.equal(cards[0].port, "No indicado");
+  assert.equal(cards[1].port, "0");
+  for (const card of cards) {
+    assert.equal(card.service, "No indicado");
+    assert.equal(card.isReportText, false);
+    assert.match(card.observation, /no describe/);
+    assert.match(card.impact, /no detalla/);
+    assert.match(card.uncertainty, /no confirma/);
+    assert.match(card.recommendation, /no incluye/);
+  }
+  assert.deepEqual(buildRemediationPlan(report.security_analysis.alerts), []);
+  assert.deepEqual(JSON.parse(serializeReportJson(report)), JSON.parse(json));
+});
+
+test("rejects non-text educational fields", () => {
+  for (const field of ["observation", "impact", "uncertainty"]) {
+    const security_analysis = { alerts: [{ [field]: 42 }] };
+    assert.throws(() => parseReportJson(JSON.stringify({ ...validReport, security_analysis })),
+      new RegExp(field));
+  }
+});
 
 /**
  * Verify that valid scanner JSON is returned as report data.

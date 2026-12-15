@@ -108,7 +108,10 @@ export function parseReportJson(contents) {
       throw new Error("El reporte contiene un puerto de alerta no válido.");
     }
 
-    for (const field of ["service", "risk", "message", "recommendation"]) {
+    for (const field of [
+      "service", "risk", "message", "recommendation",
+      "observation", "impact", "uncertainty",
+    ]) {
       if (alert[field] !== undefined && typeof alert[field] !== "string") {
         throw new Error(`El campo "${field}" de una alerta no es válido.`);
       }

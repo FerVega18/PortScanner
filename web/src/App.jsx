@@ -3,6 +3,7 @@ import { useState } from "react";
 import { parseReportJson, reportFilename, serializeReportJson } from "../js/report.js";
 import { getRiskLabel, normalizeRisk } from "../js/risk.js";
 import { buildRemediationPlan } from "../js/remediation.js";
+import { buildFindingDetails } from "../js/finding.js";
 import demoJson from "./data/demo-report.json?raw";
 import "./App.css";
 
@@ -51,6 +52,37 @@ function RemediationPlan({ alerts }) {
         </div>
       ))}
     </section>
+  );
+}
+
+/**
+ * @param {{alert: import("../js/finding.js").Finding, findingNumber: number}} props
+ * @returns {import("react").ReactElement} Finding targeted by the remediation plan.
+ */
+function FindingCard({ alert, findingNumber }) {
+  const details = buildFindingDetails(alert);
+  return (
+    <li className="report-viewer__alert" id={`finding-${findingNumber}`} tabIndex={-1}>
+      <div className="report-viewer__alert-heading">
+        <h4 className="report-viewer__alert-title">Hallazgo #{findingNumber}</h4>
+        <RiskBadge value={alert.risk} />
+      </div>
+      <dl className="report-viewer__details">
+        <dt>Qué encontramos</dt>
+        <dd>
+          <p>Puerto: {details.port} · Servicio asociado: {details.service}</p>
+          {details.isReportText && <strong>Texto del reporte: </strong>}
+          {details.observation}
+        </dd>
+        <dt>Qué significa</dt>
+        <dd>
+          {details.impact}
+          <p><strong>Falta confirmar:</strong> {details.uncertainty}</p>
+        </dd>
+        <dt>Qué podés hacer</dt>
+        <dd>{details.recommendation}</dd>
+      </dl>
+    </li>
   );
 }
 
@@ -194,7 +226,7 @@ function App() {
           onClick={handleDemo}
           disabled={isLoading}
         >
-          Iniciar evaluación de demostración
+          Ver reporte de ejemplo
         </button>
       </section>
 
@@ -250,6 +282,7 @@ function App() {
                 {report.scan_metadata.target_ip}
               </h2>
               <p className="report-viewer__timestamp report-viewer__muted">
+                {report.scan_metadata.is_demo === true ? "Fecha simulada" : "Fecha del escaneo"}:{" "}
                 {formatTimestamp(report.scan_metadata.scan_timestamp)}
               </p>
               <button
@@ -298,30 +331,11 @@ function App() {
             ) : (
               <ul className="report-viewer__alert-list">
                 {report.security_analysis.alerts.map((alert, index) => (
-                  <li
-                    className="report-viewer__alert"
-                    id={`finding-${index + 1}`}
-                    tabIndex={-1}
+                  <FindingCard
                     key={`${alert.port ?? "alerta"}-${index}`}
-                  >
-                    <div className="report-viewer__alert-heading">
-                      <strong className="report-viewer__alert-title">
-                        Hallazgo #{index + 1} · Puerto {alert.port ?? "desconocido"} ·{" "}
-                        {alert.service ?? "Servicio desconocido"}
-                      </strong>
-                      <RiskBadge value={alert.risk} />
-                    </div>
-                    {alert.message && (
-                      <p className="report-viewer__alert-description">
-                        {alert.message}
-                      </p>
-                    )}
-                    {alert.recommendation && (
-                      <p className="report-viewer__alert-recommendation">
-                        {alert.recommendation}
-                      </p>
-                    )}
-                  </li>
+                    alert={alert}
+                    findingNumber={index + 1}
+                  />
                 ))}
               </ul>
             )}
