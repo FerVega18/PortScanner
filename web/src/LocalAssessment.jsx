@@ -30,6 +30,9 @@ export default function LocalAssessment({ job, setJob, onStart, onReport, disabl
   const { state, completed, total } = job;
   const busy = isBusy(state);
   const percent = total ? Math.floor(100 * completed / total) : 0;
+  const heading = state === "running" && job.profile === "quick"
+    ? "Ejecutando análisis rápido…"
+    : labels[state];
 
   // Schedule one read per snapshot. Ignore late replies after a cancel or reset.
   useEffect(() => {
@@ -56,14 +59,29 @@ export default function LocalAssessment({ job, setJob, onStart, onReport, disabl
     };
   }, [job, state, onReport, setJob]);
 
-  /** Rejoin an active assessment after a reload rather than starting a duplicate. */
-  async function start() {
+  /**
+   * Connect to the local API, rejoin an active job, or start the selected profile.
+   *
+   * @param {"quick" | "full"} profile - Fixed scan scope selected by the user.
+   * @returns {Promise<void>} Resolves when the initial request is handled.
+   */
+  async function start(profile) {
     onStart();
-    setJob({ state: "starting" });
+    setJob({ state: "starting", profile });
     try {
       const current = await getAssessmentStatus();
       const active = ["running", "cancelling"].includes(current.state);
-      setJob(active || state === "disconnected" ? current : await startAssessment());
+      setJob(active ? current : await startAssessment(profile));
+    } catch (error) {
+      setJob({ state: "disconnected", message: error.message });
+    }
+  }
+
+  /** Check whether the local service is available without starting a scan. */
+  async function reconnect() {
+    setJob({ state: "starting" });
+    try {
+      setJob(await getAssessmentStatus());
     } catch (error) {
       setJob({ state: "disconnected", message: error.message });
     }
@@ -86,9 +104,18 @@ export default function LocalAssessment({ job, setJob, onStart, onReport, disabl
   return (
     <section className="assessment" aria-labelledby="assessment-title">
       <div className="assessment__copy">
-        <h2 id="assessment-title" aria-live="polite">{labels[state]}</h2>
-        <p>Revisá qué servicios TCP aceptan conexiones en este equipo (127.0.0.1).
-          Esta revisión local no indica si son accesibles desde Internet.</p>
+        <h2 id="assessment-title" aria-live="polite">{heading}</h2>
+        <p>Revisamos los puertos de este equipo (127.0.0.1) para ayudarte a
+          protegerlo. Es una revisión local, no una prueba de si está expuesto
+          desde Internet.</p>
+        <p className="assessment__modes">
+          A fondo revisa los 65.535 puertos TCP y puede tardar. El análisis rápido
+          revisa una lista curada de puertos comunes, con más del 70% menos de
+          comprobaciones.
+        </p>
+        <p>Para que funcione bien, no cierres la ventana del servicio mientras
+          corre el análisis. El análisis completo puede tardar; podés cancelarlo
+          en cualquier momento con «Cancelar análisis».</p>
         {busy && total > 0 && (
           <div className="assessment__progress">
             <progress aria-label="Puertos revisados" value={completed} max={total} />
@@ -98,8 +125,27 @@ export default function LocalAssessment({ job, setJob, onStart, onReport, disabl
         )}
         {state === "disconnected" && (
           <div role="alert" className="assessment__help">
-            {job.message} En la carpeta del proyecto, abrí una terminal y ejecutá
-            {" "}<code>python -m portscanner.local_server</code>. Dejala abierta y volvé a conectar.
+            <p>{job.message}</p>
+            <ol>
+              <li>En la carpeta del proyecto, ejecutá <code>iniciar.bat</code> o
+                abrí una terminal allí y ejecutá{" "}
+                <code>python -m portscanner.local_server</code>.</li>
+              <li>Dejá abierta la ventana del servicio mientras usás la app y
+                durante el análisis.</li>
+              <li>Cuando esté listo, pulsá «Volver a conectar» para comprobar
+                la conexión, o pulsá «Analizar el equipo a fondo» o «Análisis
+                rápido del equipo» para empezar.</li>
+            </ol>
+            <p>El análisis completo puede tardar. Podés cancelarlo en cualquier
+              momento con «Cancelar análisis».</p>
+            <button
+              type="button"
+              className="assessment__action"
+              onClick={reconnect}
+              disabled={disabled}
+            >
+              Volver a conectar
+            </button>
           </div>
         )}
         {state === "failed" && <p role="alert">Revisá la terminal de Python y volvé a intentarlo.</p>}
@@ -110,9 +156,24 @@ export default function LocalAssessment({ job, setJob, onStart, onReport, disabl
           </button>
         )}
         {!busy && (
-          <button key="start" type="button" className="assessment__action" onClick={start} disabled={disabled}>
-            {state === "disconnected" ? "Volver a conectar" : "Analizar este equipo"}
-          </button>
+          <div className="assessment__actions">
+            <button
+              type="button"
+              className="assessment__action"
+              onClick={() => start("full")}
+              disabled={disabled}
+            >
+              Analizar el equipo a fondo
+            </button>
+            <button
+              type="button"
+              className="assessment__action assessment__action--quick"
+              onClick={() => start("quick")}
+              disabled={disabled}
+            >
+              Análisis rápido del equipo
+            </button>
+          </div>
         )}
       </div>
       <svg className="assessment__radar" viewBox="0 0 200 200" aria-hidden="true">

@@ -33,6 +33,8 @@ class LocalAssessmentTests(unittest.TestCase):
     def test_fixed_scope(self) -> None:
         """Check the full range without starting an assessment."""
         self.assertEqual(local._PORTS, range(1, 65536))
+        self.assertGreaterEqual(len(local._QUICK_PORTS), 1)
+        self.assertLess(len(local._QUICK_PORTS), 0.3 * len(local._PORTS))
         self.assertEqual(self.job.status()["state"], "idle")
         self.assertFalse(self.job.cancel())
 
@@ -104,3 +106,25 @@ class LocalAssessmentTests(unittest.TestCase):
         self.assertEqual(report["statistics"]["open_ports_list"], [ports[0]])
         self.assertEqual(report["statistics"]["closed_count"], 1)
         self.assertEqual(report["open_ports_details"][0]["port"], ports[0])
+
+    def test_quick_profile_scans_only_curated_ports(self) -> None:
+        """A quick run uses its curated list and reports its selected profile."""
+        ports = (80, 443, 3389)
+        with patch.object(local, "_QUICK_PORTS", ports), patch(
+            "portscanner.scanner._LOCAL_WORKERS", 1
+        ), patch("portscanner.scanner.socket.socket") as create:
+            create.return_value.connect_ex.return_value = errno.ECONNREFUSED
+            self.assertTrue(self.job.start("quick"))
+            self.assertEqual(self.job.status()["profile"], "quick")
+            self.assertEqual(self.job.status()["total"], len(ports))
+            status = self.finish()
+
+        self.assertEqual(status["state"], "completed")
+        self.assertEqual(status["completed"], len(ports))
+        self.assertEqual(status["report"]["statistics"]["total_scanned"], len(ports))
+        self.assertEqual(status["report"]["scan_metadata"]["scan_profile"], "quick")
+
+    def test_unknown_profile_is_rejected(self) -> None:
+        """Only the fixed quick and full scan profiles are accepted."""
+        with self.assertRaises(ValueError):
+            self.job.start("custom")

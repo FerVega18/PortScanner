@@ -16,6 +16,25 @@ Verified on Windows with Python 3.13.3, Node.js 22.16.0 and npm 10.9.2.
 The installed Vite 7 requires Node.js `^20.19.0 || >=22.12.0`.
 The Python service uses only the standard library.
 
+### Windows quick start
+
+With Python and Node.js on PATH, run `npm.cmd --prefix web ci` from the
+repository root once after checkout or when the lockfile changes. Then
+double-click [iniciar.bat](iniciar.bat) or run `.\iniciar.bat` in PowerShell.
+The launcher starts Python and Vite in the background, waits for both services
+and opens <http://127.0.0.1:5173>. It does not start an assessment.
+Use `.\iniciar.bat --no-browser` to open the URL yourself.
+
+Keep the launcher open. Download any report you want to keep, then press
+**Enter in the launcher** to request cancellation of active checks and stop
+both services. Closing the launcher window directly stops its process tree
+without waiting for cancellation. Closing the browser tab alone does not stop
+the services. If port 8765 or 5173 is busy, the launcher exits without
+stopping the existing process. Use the manual steps below **instead of**
+the launcher if you prefer separate terminals or only need the viewer.
+
+### Manual startup
+
 **Terminal 1 — React (PowerShell):**
 
 ```powershell
@@ -31,6 +50,20 @@ bottom. Follow **Ver hallazgo #2**, read the evidence and download the JSON.
 Reopen it with **Abrir reporte JSON**: the synthetic label and simulated date
 remain. No TCP assessment is started by these actions.
 
+## Guía rápida para principiantes
+
+1. En la carpeta del proyecto, ejecutá `iniciar.bat`. Si el visor ya está
+   abierto, también podés iniciar el servicio desde una terminal con
+   `python -m portscanner.local_server`.
+2. Dejá abierta la ventana del servicio mientras usás la app y durante el
+   análisis. No la cierres para que funcione bien.
+3. Si el servicio se acaba de iniciar, pulsá **Volver a conectar**; si no,
+   elegí **Analizar el equipo a fondo** o **Análisis rápido del equipo**.
+
+El análisis a fondo revisa 65.535 puertos y puede tardar. Podés cancelarlo en
+cualquier momento con **Cancelar análisis**. La revisión es local y no mide si
+el equipo está expuesto desde Internet.
+
 ## Run a local assessment
 
 **Terminal 2 — Python, from the repository root (not web):**
@@ -40,9 +73,11 @@ python -m portscanner.local_server
 ```
 
 Keep both terminals open. The API listens on `127.0.0.1:8765`.
-Use **Analizar este equipo** only on your own authorized machine. The GUI
-checks TCP ports 1–65535 on IPv4 loopback only. **A full pass may take a long
-time on Windows**; the demo is a better choice for a short walkthrough.
+Use either analysis only on your own authorized machine. **Analizar el equipo
+a fondo** checks TCP ports 1–65535 on IPv4 loopback and may take a long time
+on Windows. **Análisis rápido del equipo** checks a fixed, curated list of 92
+common TCP ports, reducing the checks by more than 70% while giving up
+exhaustive coverage.
 
 1. Watch completed checks, total and percentage. **Cancelar análisis** stops
    new work; active checks finish before the state becomes cancelled.

@@ -27,9 +27,24 @@ test("uses only fixed local routes, no credentials, redirects or request bodies"
   assert.deepEqual(await getAssessmentReport(), report);
   const base = "http://127.0.0.1:8765/api/assessment";
   assert.deepEqual(calls, [
-    [base + "/start", "POST"], [base + "/status", "GET"],
+    [base + "/start/full", "POST"], [base + "/status", "GET"],
     [base + "/cancel", "POST"], [base + "/report", "GET"],
   ]);
+});
+
+test("quick assessment uses the fixed quick route", async (t) => {
+  let calledUrl;
+  t.mock.method(globalThis, "fetch", async (url) => {
+    calledUrl = url;
+    return Response.json({
+      state: "running", completed: 0, total: 92, profile: "quick",
+    });
+  });
+
+  assert.deepEqual(await startAssessment("quick"), {
+    state: "running", completed: 0, total: 92, profile: "quick",
+  });
+  assert.equal(calledUrl, "http://127.0.0.1:8765/api/assessment/start/quick");
 });
 
 test("cancellation remains distinct from success even at 100 percent", async (t) => {
@@ -73,5 +88,5 @@ test("distinguishes conflicts, denials and unavailable service", async (t) => {
   status = 403;
   await assert.rejects(cancelAssessment(), /403/);
   status = 0;
-  await assert.rejects(getAssessmentStatus(), /servicio local esté activo/);
+  await assert.rejects(getAssessmentStatus(), /servicio local en 127\.0\.0\.1:8765/);
 });

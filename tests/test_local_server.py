@@ -78,18 +78,28 @@ class LocalServerTests(unittest.TestCase):
     def test_no_parameters_or_wrong_methods(self) -> None:
         """No request may configure the assessment scope."""
         self.assertEqual(self.request("POST", "start?ports=1")[0], 404)
+        self.assertEqual(self.request("POST", "start/custom")[0], 404)
         self.assertEqual(self.request("POST", "start", body=b"{}")[0], 400)
         self.assertEqual(self.request("GET", "start")[0], 405)
         self.assertEqual(self.request("POST", "status")[0], 405)
         self.assertFalse(self.job.mock_calls)
 
     def test_commands_and_conflicts(self) -> None:
-        """Start and stop return progress; incompatible commands return 409."""
-        for action in ("start", "cancel"):
-            command = getattr(self.job, action)
+        """Fixed scan profiles and cancellation return progress or conflicts."""
+        for action, profile in (
+            ("start", "full"),
+            ("start/full", "full"),
+            ("start/quick", "quick"),
+            ("cancel", None),
+        ):
+            command = self.job.start if profile is not None else self.job.cancel
+            command.reset_mock()
             command.return_value = True
             code, headers, data = self.request("POST", action)
-            command.assert_called_once_with()
+            if profile is None:
+                command.assert_called_once_with()
+            else:
+                command.assert_called_once_with(profile)
             self.assertEqual(code, 202)
             self.assertEqual(headers["Cache-Control"], "no-store")
             self.assertEqual(data["completed"], 1)

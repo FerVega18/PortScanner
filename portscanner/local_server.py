@@ -14,9 +14,16 @@ _ORIGINS = {
 }
 _ROUTES = {
     "/api/assessment/start": "POST",
+    "/api/assessment/start/full": "POST",
+    "/api/assessment/start/quick": "POST",
     "/api/assessment/status": "GET",
     "/api/assessment/cancel": "POST",
     "/api/assessment/report": "GET",
+}
+_START_PROFILES = {
+    "/api/assessment/start": "full",
+    "/api/assessment/start/full": "full",
+    "/api/assessment/start/quick": "quick",
 }
 
 
@@ -88,7 +95,10 @@ class AssessmentHandler(BaseHTTPRequestHandler):
         job = self.server.assessment
         if method == "POST":
             try:
-                accepted = job.start() if self.path.endswith("/start") else job.cancel()
+                if self.path in _START_PROFILES:
+                    accepted = job.start(_START_PROFILES[self.path])
+                else:
+                    accepted = job.cancel()
             except RuntimeError:
                 self._reply(503, {"error": "unavailable"})
                 return

@@ -471,7 +471,24 @@ Styleguide 1.4
   color: var(--muted-color);
 }
 
-/* Local assessment: keep the main action above the quieter import and demo. */
+/*
+Local assessment controls
+---
+Styles the local scan panel, full/quick actions, progress indicator, and
+disconnected-service guidance. The full action remains primary; the quick
+profile uses a quieter outline treatment. On narrow screens the actions stack.
+
+Markup:
+<section class="assessment">
+  <div class="assessment__copy">...</div>
+  <div class="assessment__actions">
+    <button class="assessment__action">...</button>
+    <button class="assessment__action assessment__action--quick">...</button>
+  </div>
+</section>
+
+Styleguide 1.5
+*/
 .assessment {
   display: flex;
   align-items: center;
@@ -501,6 +518,17 @@ Styleguide 1.4
   margin: 0.7rem 0 1.25rem;
 }
 
+.assessment .assessment__modes {
+  margin-top: -0.75rem;
+  font-size: 0.9rem;
+}
+
+.assessment__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
 .assessment__radar {
   width: 24%;
   flex: none;
@@ -510,6 +538,16 @@ Styleguide 1.4
 .assessment__action {
   padding: 0.95rem 1.5rem;
   font-size: 1rem;
+}
+
+.assessment__action--quick {
+  border-color: #69b8b2;
+  background: transparent;
+  color: #d7fffa;
+}
+
+.assessment__action--quick:enabled:hover {
+  background: rgb(87 218 202 / 12%);
 }
 
 .assessment__progress {
@@ -561,6 +599,10 @@ Styleguide 1.4
 
   .assessment__action {
     width: 100%;
+  }
+
+  .assessment__actions {
+    display: grid;
   }
 
   .report-viewer {

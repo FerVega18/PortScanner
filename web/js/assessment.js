@@ -2,6 +2,7 @@ import { parseReportJson } from "./report.js";
 
 const endpoint = "http://127.0.0.1:8765/api/assessment";
 const states = new Set(["idle", "running", "cancelling", "cancelled", "completed", "failed"]);
+const profiles = new Set(["quick", "full"]);
 
 /** Only fixed routes are exposed; no target or port options come from React. */
 async function request(action, method = "GET") {
@@ -17,7 +18,7 @@ async function request(action, method = "GET") {
     });
     text = await response.text();
   } catch {
-    throw new Error("No se pudo conectar. Comprobá que el servicio local esté activo.");
+    throw new Error("No se pudo conectar con el servicio local en 127.0.0.1:8765.");
   }
   if (response.status === 409) {
     throw new Error("La acción no está disponible en el estado actual del análisis.");
@@ -38,17 +39,29 @@ async function progress(action, method) {
     throw new Error("El servicio local no devolvió JSON válido.");
   }
   const { state, completed, total } = data ?? {};
+  const profile = data?.profile;
   if (!states.has(state) || !Number.isInteger(total) || total < 1 || total > 65535 ||
       !Number.isInteger(completed) || completed < 0 || completed > total ||
-      (state === "completed" && completed !== total)) {
+      (state === "completed" && completed !== total) ||
+      (profile !== undefined && !profiles.has(profile))) {
     throw new Error("El progreso recibido no es válido.");
   }
-  return { state, completed, total };
+  return profile === undefined
+    ? { state, completed, total }
+    : { state, completed, total, profile };
 }
 
-/** @returns {Promise<object>} Initial progress for the local assessment. */
-export function startAssessment() {
-  return progress("start", "POST");
+/**
+ * Start the selected fixed-scope local assessment.
+ *
+ * @param {"quick" | "full"} profile - Curated common ports or full TCP range.
+ * @returns {Promise<object>} Initial progress for the selected profile.
+ */
+export function startAssessment(profile = "full") {
+  if (!profiles.has(profile)) {
+    return Promise.reject(new Error("El perfil de análisis no es válido."));
+  }
+  return progress(`start/${profile}`, "POST");
 }
 
 /** @returns {Promise<object>} Current progress without the report payload. */
