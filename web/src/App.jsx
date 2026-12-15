@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import LocalAssessment, { isBusy } from "./LocalAssessment.jsx";
 
 import { parseReportJson, reportFilename, serializeReportJson } from "../js/report.js";
 import { getRiskLabel, normalizeRisk } from "../js/risk.js";
@@ -130,9 +131,24 @@ function App() {
   const [filename, setFilename] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [job, setJob] = useState({ state: "idle" });
+  const reportHeading = useRef(null);
+  const locked = isLoading || isBusy(job.state);
+
+  useEffect(() => {
+    if (report) reportHeading.current?.focus();
+  }, [report]);
+
+  /** Clear the previous source before starting a local assessment. */
+  function clearReport() {
+    setReport(null);
+    setFilename("");
+    setError("");
+  }
 
   /** Load the bundled example through the same validator as uploaded files. */
   function handleDemo() {
+    setJob({ state: "idle" });
     setFilename("");
     setError("");
     try {
@@ -159,6 +175,7 @@ function App() {
       return;
     }
 
+    setJob({ state: "idle" });
     setReport(null);
     setFilename(file.name);
     setError("");
@@ -203,41 +220,23 @@ function App() {
   return (
     <main className="report-viewer">
       <header className="report-viewer__header">
-        <p className="report-viewer__eyebrow">PORTSCANNER / VISOR LOCAL</p>
-        <h1 className="report-viewer__title">Reportes de escaneo</h1>
+        <p className="report-viewer__eyebrow">PORTSCANNER PRO</p>
+        <h1 className="report-viewer__title">Seguridad de tu equipo</h1>
         <p className="report-viewer__intro">
-          Explorá un ejemplo o abrí tu propio reporte para consultar los hallazgos
-          y las recomendaciones.
+          Descubrí qué servicios están disponibles y qué conviene revisar primero.
         </p>
       </header>
 
-      <section className="report-viewer__upload" aria-labelledby="demo-title">
-        <div className="report-viewer__upload-copy">
-          <h2 className="report-viewer__section-title" id="demo-title">
-            Evaluación de ejemplo
-          </h2>
-          <p className="report-viewer__muted">
-            Usá datos sintéticos para practicar sin escanear ningún equipo.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="report-viewer__demo"
-          onClick={handleDemo}
-          disabled={isLoading}
-        >
-          Ver reporte de ejemplo
-        </button>
-      </section>
+      <LocalAssessment job={job} setJob={setJob} onStart={clearReport}
+        onReport={setReport} disabled={isLoading} />
 
       <section
         className="report-viewer__upload"
         aria-labelledby="upload-title"
       >
         <div className="report-viewer__upload-copy">
-          <p className="report-viewer__eyebrow">ARCHIVO JSON</p>
           <h2 className="report-viewer__section-title" id="upload-title">
-            Cargar un reporte
+            ¿Ya tenés un reporte?
           </h2>
           <p className="report-viewer__muted">
             El archivo se procesa localmente en tu navegador.
@@ -245,14 +244,14 @@ function App() {
         </div>
         <label className="report-viewer__file-picker">
           <span className="report-viewer__file-picker-label">
-            {isLoading ? "Leyendo reporte..." : "Seleccionar archivo"}
+            {isLoading ? "Leyendo reporte…" : "Abrir reporte JSON"}
           </span>
           <input
             className="report-viewer__file-input"
             type="file"
             accept=".json,application/json"
             onChange={handleFileChange}
-            disabled={isLoading}
+            disabled={locked}
           />
         </label>
         {filename && (
@@ -278,7 +277,7 @@ function App() {
                   ? "Modo Demostración — Datos Sintéticos"
                   : "RESUMEN DEL ESCANEO"}
               </p>
-              <h2 className="report-viewer__target">
+              <h2 className="report-viewer__target" tabIndex={-1} ref={reportHeading}>
                 {report.scan_metadata.target_ip}
               </h2>
               <p className="report-viewer__timestamp report-viewer__muted">
@@ -342,6 +341,12 @@ function App() {
           </section>
         </section>
       )}
+      <footer className="report-viewer__footer">
+        <button type="button" className="report-viewer__demo" disabled={locked} onClick={handleDemo}>
+          Ver reporte de ejemplo
+        </button>
+        {" · "}Datos sintéticos, sin analizar tu equipo
+      </footer>
     </main>
   );
 }

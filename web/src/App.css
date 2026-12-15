@@ -4,7 +4,7 @@ Report viewer
 Dark, responsive page for selecting and reviewing PortScanner JSON reports.
 
 Variables:
---primary-color: Main upload action and link accent.
+--primary-color: Main assessment action.
 --background-color: Page background.
 --surface-color: Main panels.
 --text-color: Primary text.
@@ -186,7 +186,7 @@ Styleguide 1.2
   padding: 1.5rem;
 }
 
-.report-viewer__upload + .report-viewer__upload {
+.assessment + .report-viewer__upload {
   margin-top: 1rem;
 }
 
@@ -199,7 +199,7 @@ Styleguide 1.2
   margin-top: 1rem;
 }
 
-.report-viewer__demo,
+.assessment__action,
 .report-viewer__download,
 .report-viewer__file-picker {
   display: inline-flex;
@@ -217,18 +217,20 @@ Styleguide 1.2
   transition: background 150ms ease, transform 150ms ease;
 }
 
-.report-viewer__demo:disabled {
-  opacity: 0.65;
-  cursor: wait;
+.report-viewer button:disabled,
+.report-viewer__file-picker:has(:disabled) {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
-.report-viewer__demo:enabled:hover,
+.assessment__action:enabled:hover,
 .report-viewer__download:hover,
-.report-viewer__file-picker:hover {
+.report-viewer__file-picker:has(:enabled):hover {
   transform: translateY(-1px);
   background: var(--primary-hover-color);
 }
 
+.assessment__action:focus-visible,
 .report-viewer__demo:focus-visible,
 .report-viewer__download:focus-visible,
 .report-viewer__file-picker:focus-within {
@@ -469,7 +471,98 @@ Styleguide 1.4
   color: var(--muted-color);
 }
 
+/* Local assessment: keep the main action above the quieter import and demo. */
+.assessment {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  border: 1px solid #355889;
+  border-radius: 18px;
+  padding: clamp(1.5rem, 4vw, 2.25rem);
+  background: linear-gradient(115deg, #142542, #102038 65%, #12314a);
+}
+
+.assessment__copy {
+  min-width: 0;
+  max-width: 34rem;
+  overflow-wrap: anywhere;
+}
+
+.assessment h2 {
+  margin: 0;
+  font-size: clamp(1.45rem, 3vw, 1.8rem);
+  letter-spacing: -0.03em;
+}
+
+.assessment p {
+  color: #c9d8ef;
+  line-height: 1.6;
+  margin: 0.7rem 0 1.25rem;
+}
+
+.assessment__radar {
+  width: 24%;
+  flex: none;
+  color: #67d8d2;
+}
+
+.assessment__action {
+  padding: 0.95rem 1.5rem;
+  font-size: 1rem;
+}
+
+.assessment__progress {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 1.25rem;
+}
+
+.assessment progress {
+  width: 100%;
+  accent-color: #57daca;
+}
+
+.assessment__help {
+  color: var(--error-color);
+  margin-bottom: 1rem;
+  line-height: 1.6;
+}
+
+.report-viewer__file-picker {
+  background: transparent;
+  border-color: #526b8e;
+}
+
+.report-viewer__footer {
+  text-align: center;
+  color: var(--muted-color);
+  font-size: 0.9rem;
+  margin-top: 1.5rem;
+}
+
+.report-viewer__demo {
+  padding: 0.5rem 0;
+  color: var(--primary-accent-color);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 @media (max-width: 700px) {
+  .assessment__radar {
+    display: none;
+  }
+
+  .assessment__action {
+    width: 100%;
+  }
+
   .report-viewer {
     padding: 3rem 0;
   }
