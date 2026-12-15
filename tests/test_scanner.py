@@ -3,6 +3,7 @@
 import errno
 import socket
 import unittest
+from threading import Event
 from unittest.mock import MagicMock, patch
 
 from portscanner.scanner import PortScanner
@@ -10,6 +11,45 @@ from portscanner.scanner import PortScanner
 
 class PortScannerTests(unittest.TestCase):
     """Check the state reported for a single TCP connection attempt."""
+
+    def test_loopback_cancel_limits_pending_work(self) -> None:
+        """Stopping after one result must not schedule a second batch."""
+        stop = Event()
+        scanner = PortScanner()
+        with patch("portscanner.scanner._LOCAL_WORKERS", 2), patch.object(
+            scanner, "scan_port", return_value={"state": "closed"}
+        ) as check:
+            results = scanner.scan_loopback(range(1, 101), stop)
+            next(results)
+            stop.set()
+            self.assertEqual(len(list(results)), 1)
+        self.assertEqual(check.call_count, 2)
+        for call in check.call_args_list:
+            self.assertEqual(call.args[0], "127.0.0.1")
+
+    def test_pre_cancelled_loopback_does_not_connect(self) -> None:
+        """A stop received before startup prevents all socket creation."""
+        stop = Event()
+        stop.set()
+        with patch("portscanner.scanner.socket.socket") as create:
+            self.assertEqual(list(PortScanner().scan_loopback([80], stop)), [])
+            create.assert_not_called()
+
+    def test_socket_wait_expiry_is_not_a_refusal(self) -> None:
+        """connect_ex can return EWOULDBLOCK when its timed wait expires."""
+        with patch("portscanner.scanner.socket.socket") as create:
+            create.return_value.connect_ex.return_value = errno.EWOULDBLOCK
+            result = PortScanner().scan_port("127.0.0.1", 80)
+            self.assertEqual(result["state"], "filtered")
+
+    def test_permission_error_is_not_a_closed_port(self) -> None:
+        """A denied connection attempt must count as an error."""
+        with patch("portscanner.scanner.socket.socket") as create:
+            create.return_value.connect_ex.return_value = errno.EACCES
+            scanner = PortScanner()
+            scanner.scan_port("127.0.0.1", 80)
+            self.assertEqual(scanner.get_summary()["error_count"], 1)
+            self.assertEqual(scanner.get_summary()["closed_count"], 0)
 
     @patch("portscanner.scanner.socket.getservbyport", return_value="http")
     @patch("portscanner.scanner.socket.socket")

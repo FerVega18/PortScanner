@@ -9,18 +9,20 @@ import errno
 import socket
 # Type hints for better code documentation and IDE support
 # List: list of values, Dict: key-value pairs, Any: any type
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Iterator, Sequence
+from threading import Event
 # Professional logging system for tracking events and debugging
 # Levels: DEBUG, INFO, WARNING, ERROR, CRITICAL
 import logging
-# Provides timestamp functionality for scan reports
-# datetime.now() gives current date and time
-from datetime import datetime
 # Provides multithreading support for concurrent port scanning
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 # Create logger for this module
 logger = logging.getLogger(__name__)
+
+LOOPBACK = "127.0.0.1"
+_LOCAL_WORKERS = 16
+
 
 class PortScanner:
     """
@@ -62,7 +64,7 @@ class PortScanner:
 
         Port states:
             - 'open': Successful TCP connection (service is listening)
-            - 'closed': Connection failed or explicitly refused
+            - 'closed': Connection explicitly refused
             - 'filtered': The connection attempt timed out. The cause of the
             timeout remains unknown.
             - 'error': Unexpected issue (e.g., DNS failure, invalid IP)
@@ -112,14 +114,17 @@ class PortScanner:
 
             # Handle a timeout returned as an error code by connect_ex().
             # The socket.timeout handler covers the raised exception.
-            elif connection_result == errno.ETIMEDOUT:
+            elif connection_result in (errno.ETIMEDOUT, errno.EWOULDBLOCK):
                 result['state'] = 'filtered'
                 logger.debug(f"Port {port}: FILTERED (timeout code)")
 
-            else:
-                # Treat other nonzero connection codes as closed.
+            elif connection_result == errno.ECONNREFUSED:
                 result['state'] = 'closed'
                 logger.info(f"Port {port}: CLOSED")
+            else:
+                # Resource and permission errors are not evidence of refusal.
+                result['state'] = 'error'
+                result['error'] = f"TCP connection error: {connection_result}"
 
         except socket.timeout:
             # Record the timeout without attributing it to a specific cause.
@@ -159,6 +164,30 @@ class PortScanner:
             self.error_ports.append(result)
 
         return result
+
+    def scan_loopback(
+        self, ports: Sequence[int], cancel: Event
+    ) -> Iterator[Dict[str, Any]]:
+        """Yield completed local checks, draining only the active batch on stop.
+
+        Args:
+            ports: Local TCP ports for this run on a fresh scanner.
+            cancel: Signal to stop scheduling checks.
+
+        Yields:
+            One result per completed check, including failed attempts.
+        """
+        with ThreadPoolExecutor(max_workers=_LOCAL_WORKERS) as pool:
+            for offset in range(0, len(ports), _LOCAL_WORKERS):
+                pending = []
+                for port in ports[offset:offset + _LOCAL_WORKERS]:
+                    if cancel.is_set():
+                        break
+                    pending.append(pool.submit(self.scan_port, LOOPBACK, port))
+                for future in as_completed(pending):
+                    yield future.result()
+                if cancel.is_set():
+                    return
 
     def scan_ports(self, ip: str, ports: List[int]) -> List[Dict[str, Any]]:
         """
@@ -245,7 +274,3 @@ class PortScanner:
             'error_count': len(self.error_ports),
             'open_ports_list': self.get_open_ports()
         }
-                
-            
-
-                
