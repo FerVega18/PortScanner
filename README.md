@@ -1,364 +1,143 @@
-# PortScanner Pro - Security Automation Tool
+# PortScanner Pro
 
-[![Python Version](https://img.shields.io/badge/python-3.8%2B-blue.svg)](https://www.python.org/downloads/)
-[![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Code Style](https://img.shields.io/badge/code%20style-pep8-yellow.svg)](https://www.python.org/dev/peps/pep-0008/)
+**A local TCP assessment and report viewer for beginners.** Find out which services
+accept connections from your own computer, review what the evidence means and
+follow prioritized recommendations. The React interface is in Spanish. Python
+does the local checks; opening a report or the synthetic demo needs no backend.
 
----
+**[Study guide in Spanish](GUIA_ARQUITECTURA_Y_ESTUDIO.md)** ·
+[Printable PDF](GUIA_ARQUITECTURA_Y_ESTUDIO.pdf) ·
+[Acceptance and verification notes](PROJECT_CONTEXT.md) · [Changes](CHANGELOG.md)
 
-## Table of Contents
-- [Overview](#overview)
-- [Features](#features)
-- [Architecture](#architecture)
-- [Installation](#installation)
-- [Usage](#usage)
-- [Examples](#examples)
-- [Configuration](#configuration)
-- [Output](#output)
-- [Security Best Practices](#security-best-practices)
-- [Roadmap](#roadmap)
-- [Author](#author)
+## Try the viewer
 
----
+From the repository root, use a recent browser and Node.js with npm.
+Verified on Windows with Python 3.13.3, Node.js 22.16.0 and npm 10.9.2.
+The installed Vite 7 requires Node.js `^20.19.0 || >=22.12.0`.
+The Python service uses only the standard library.
 
-## Overview
+**Terminal 1 — React (PowerShell):**
 
-**PortScanner Pro** is a professional-grade TCP port scanning tool written in Python. It identifies open ports on target systems, evaluates security risks, and generates structured JSON reports with actionable security alerts.
+```powershell
+cd web
+npm.cmd ci
+npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort
+```
 
-### Why This Tool Matters
+Install dependencies once per checkout or lockfile change. Outside PowerShell,
+`npm` works in place of `npm.cmd`. Open <http://127.0.0.1:5173>.
+For a quick portfolio walkthrough, choose **Ver reporte de ejemplo** at the
+bottom. Follow **Ver hallazgo #2**, read the evidence and download the JSON.
+Reopen it with **Abrir reporte JSON**: the synthetic label and simulated date
+remain. No TCP assessment is started by these actions.
 
-In cybersecurity, reconnaissance is the first and most critical phase of any security assessment. Before an attacker can exploit a system, they must find open doors (ports). This tool automates that discovery process and helps security professionals:
+## Run a local assessment
 
-- Identify exposed services before attackers do  
-- Audit internal networks for compliance  
-- Generate structured reports for documentation  
-- Learn networking fundamentals through clean, documented code  
+**Terminal 2 — Python, from the repository root (not web):**
 
-### Key Differentiators
+```powershell
+python -m portscanner.local_server
+```
 
-Unlike simple port scanners, this tool:
+Keep both terminals open. The API listens on `127.0.0.1:8765`.
+Use **Analizar este equipo** only on your own authorized machine. The GUI
+checks TCP ports 1–65535 on IPv4 loopback only. **A full pass may take a long
+time on Windows**; the demo is a better choice for a short walkthrough.
 
-- Prioritizes security with built-in risk assessment  
-- Produces professional reports in JSON format  
-- Follows clean architecture principles (separation of concerns)  
-- Includes comprehensive documentation for learning  
+1. Watch completed checks, total and percentage. **Cancelar análisis** stops
+   new work; active checks finish before the state becomes cancelled.
+2. On completion the viewer automatically retrieves the report. Review counts,
+   the action plan and linked findings. Only a completed run publishes a report.
+3. Choose **Descargar reporte JSON** before starting another analysis. The
+   service keeps the current result in memory; it is not a report archive.
+4. If disconnected, verify the Python terminal and use **Volver a conectar**.
+   Check the browser URL: only HTTP origins on `localhost` or `127.0.0.1` at
+   ports 5173 and 4173 are allowed. A different Vite port will not work.
 
----
-
-## Features
-
-| Feature | Description |
-|--------|-------------|
-| TCP Port Scanning | Scans specified ports with configurable timeouts |
-| Risk Assessment | Identifies dangerous ports (FTP, Telnet, MySQL, RDP) |
-| JSON Reports | Generates structured, timestamped reports |
-| Console Alerts | Color-coded security alerts with recommendations |
-| Configurable | External JSON configuration (no code changes needed) |
-| Type Hints | Full type annotations for better code documentation |
-| Error Handling | Robust exception handling for network failures |
-
----
+Cancel active work before stopping both terminals with Ctrl+C. Closing a browser
+tab is not a cancellation request. The separate CLI remains available via
+`python main.py --help`; its default output goes to `reports/`. The fixed
+target restriction applies to the web service, not the general CLI.
 
 ## Architecture
 
-This project follows clean architecture principles with clear separation of concerns:
-
-```bash
-PortScanner/
-├── main.py                  # CLI entry point
-├── portscanner/
-│   ├── cli.py               # Arguments and command flow
-│   ├── scanner.py           # TCP scanning and statistics
-│   ├── reporter.py          # Alerts and JSON export
-│   └── config.json          # Scan settings and alert rules
-├── reports/                 # Locally generated JSON reports
-├── tests/
-├── web/                     # React report viewer
-└── README.md
-````
-
-### Module Responsibilities
-
-| Module | Responsibility | Knows About |
-| --- | --- | --- |
-| `main.py` | Starts the CLI in `portscanner.cli` | Package entry point |
-| `portscanner/cli.py` | Parses arguments and coordinates a scan | Scanner and reporter |
-| `portscanner/scanner.py` | TCP connections and port-state detection | Sockets, not reports |
-| `portscanner/reporter.py` | JSON output and security alerts | Reports, not networking |
-| `portscanner/config.json` | Stores scanner settings and alert rules | Pure data |
-
-**This separation ensures:**
-
-* Maintainability
-* Testability
-* Readability
-
----
-
-## Installation
-
-### Prerequisites
-
-* Python 3.8 or higher
-* Git (optional)
-
-### Step-by-Step Setup
-
-**1. Clone the repository**
-
-```bash
-git clone https://github.com/yourusername/portscanner-pro.git
-cd portscanner-pro
+```mermaid
+flowchart LR
+  UI["App.jsx + LocalAssessment.jsx"] --> Client["assessment.js"]
+  Client -->|HTTP| API["local_server.py"]
+  API --> Job["LocalAssessment"]
+  Job --> Engine["PortScanner"]
+  Engine -->|Results| Job
+  Rules["config.json"] --> Job
+  Job --> Reporter["SecurityReporter"]
+  Reporter -->|Report in memory| Job
+  Job -->|Status or final report| API
+  API -->|JSON| Client
+  Client --> Check["report.js"]
+  File["Demo or imported JSON"] --> Check
+  Check --> UI
+  UI --> View["Risk, findings and action plan"]
+  UI --> Download["JSON download"]
 ```
 
-**2. Verify Python installation**
+| Path | Responsibility |
+| --- | --- |
+| [web/src/](web/src/) | React components, styles and [synthetic demo](web/src/data/demo-report.json) |
+| [web/js/](web/js/) | HTTP client, validation, risk labels, finding details, prioritization and Node tests |
+| [portscanner/](portscanner/) | HTTP boundary, background controller, TCP engine, reporting and CLI |
+| [main.py](main.py) | Terminal entry point, independent of the HTTP service |
+| [tests/](tests/) | Python unit and controlled loopback tests |
+| [reports/](reports/) | Local CLI output; only two historical loopback examples are versioned |
 
-```bash
-python --version
-```
+The service exposes POST `/api/assessment/start` and `/cancel`, plus GET
+`/status` and `/report` under the same prefix. Only one job can run per
+controller. The client polls progress separately from the report. The server
+checks the host, origin, method and viewer header, and rejects target or range
+overrides. CORS is a browser control, **not authentication against local software**.
+Never expose the API through a public proxy. Use synthetic data for public demos.
 
-**3. No additional dependencies required**
+## Reading the results
 
-Uses only standard libraries:
+- [config.json](portscanner/config.json) supplies port-based alert rules.
+  The CLI uses `scan_settings` defaults; changing them does not change the
+  GUI's fixed range. Rules associate names with ports, not verified software.
+- A local connection is **not proof of Internet exposure or a vulnerability**.
+  A timeout is inconclusive. LOW or no matching alert is not a clean bill of
+  health. The local API itself may appear among listening services.
+- Cards distinguish observation, potential impact, uncertainty and action.
+  Python still produces legacy `message` and `recommendation` values, often in
+  English. The viewer labels source text and adds display-only explanations
+  when optional details are absent. It does not translate imported prose.
+- The plan uses only nonblank recommendations. HIGH/ALTO, MEDIUM/MEDIO and
+  LOW/BAJO are grouped in that order; other levels go to pending review.
+  Links retain the original finding numbers. Download preserves field values,
+  alert order and `scan_metadata.scan_timestamp`, not necessarily whitespace.
+- Only `is_demo: true` selects **Fecha simulada**. Python records local time
+  when generating a real report. Reopening a file does not rerun the assessment.
 
-* `socket`
-* `json`
-* `argparse`
-* `logging`
-* `datetime`
+## Verification
 
-**4. Verify installation**
+From the repository root after installing frontend dependencies:
 
-```bash
-python main.py --help
-```
-
----
-
-## Usage
-
-### Basic Syntax
-
-```bash
-python main.py <TARGET_IP> [OPTIONS]
-```
-
-### Command-Line Options
-
-| Option          | Description                   | Example          |
-| --------------- | ----------------------------- | ---------------- |
-| `TARGET_IP`     | IP address to scan (required) | `192.168.1.1`    |
-| `-p, --ports`   | Comma-separated ports         | `-p 22,80,443`   |
-| `-t, --timeout` | Timeout in seconds            | `-t 2.0`         |
-| `-o, --output`  | Output filename               | `-o report.json` |
-| `--debug`       | Debug logging                 | `--debug`        |
-| `-h, --help`    | Help menu                     | `-h`             |
-
-### Quick Start Examples
-
-```bash
-# Scan common ports
-python main.py 192.168.1.1
-
-# Scan specific ports
-python main.py 192.168.1.1 -p 22,80,443,3306
-
-# Custom timeout
-python main.py 192.168.1.1 -t 2.5
-
-# Debug mode
-python main.py 127.0.0.1 --debug
-```
-
-Reports are saved to `reports/` by default. Use `-o` to choose another path:
-
-```bash
-python main.py 127.0.0.1 -o my-report.json
-
-# Custom output
-python main.py 192.168.1.1 -o security_audit.json
-```
-
----
-
-## Examples
-
-### Example 1: Scanning Localhost
-
-```bash
-$ python main.py 127.0.0.1
-
-Target: 127.0.0.1
-Scanning common ports: [21, 22, 23, 80, 443, 3306, 3389]
-Timeout: 1.0 seconds
-
-Scan completed. Open ports found: 2
-
-Open ports found: [22, 80]
-
-Report saved: scan_report_127_0_0_1_20260330_171530.json
-```
-
----
-
-### Example 2: Detecting Dangerous Ports
-
-```bash
-$ python main.py 192.168.1.100
-
-SECURITY ALERTS - Risk Level: HIGH
-
-PORT 21 - FTP
-Risk: HIGH
-Issue: FTP transmits credentials in plain text
-Recommendation: Use SFTP or FTPS
-
-PORT 3389 - RDP
-Risk: HIGH
-Issue: Remote Desktop exposed
-Recommendation: Use VPN or enable NLA
-```
-
----
-
-## Configuration
-
-All configuration is stored in `portscanner/config.json`.
-
-### Default Configuration
-
-```json
-{
-  "dangerous_ports": {
-    "21": {
-      "service": "FTP",
-      "risk": "HIGH",
-      "message": "FTP transmits credentials in plain text"
-    },
-    "23": {
-      "service": "Telnet",
-      "risk": "HIGH",
-      "message": "Telnet is completely insecure"
-    },
-    "3306": {
-      "service": "MySQL",
-      "risk": "MEDIUM",
-      "message": "Database exposed to network"
-    }
-  },
-  "scan_settings": {
-    "common_ports": [21, 22, 23, 80, 443, 3306, 3389],
-    "default_timeout": 1.0
-  }
-}
-```
-
----
-
-## Output
-
-### JSON Report Structure
-
-```json
-{
-  "scan_metadata": {
-    "target_ip": "192.168.1.1",
-    "scan_timestamp": "2026-03-30T17:15:30",
-    "scanner_version": "1.0.0"
-  },
-  "statistics": {
-    "total_scanned": 7,
-    "open_count": 2
-  }
-}
-```
-
-### Filename Convention
-
-```
-scan_report_<IP>_<YYYYMMDD_HHMMSS>.json
-```
-
-By default, generated reports are placed in the root-level `reports/` folder.
-That folder is excluded from Git so local scan output is not committed.
-
-### React Report Viewer
-
-The viewer displays HIGH/ALTO, MEDIUM/MEDIO and LOW/BAJO as **Alto**,
-**Medio** and **Bajo** in both the summary and alerts. Missing and unknown
-levels (including CRITICAL) display as **Sin clasificar**. Export preserves
-the original report values and alert order.
-
-Select **Iniciar evaluación de demostración** to explore a bundled synthetic
-report without scanning a device. The two recommendations are ordered manually
-by priority. The viewer preserves the demo label when you download and reopen
-the JSON through its `scan_metadata.is_demo` flag.
-
-The web viewer lets you select a JSON report and displays its scan summary or
-an error if the file is invalid. The report is read locally in the browser.
-Select **Descargar reporte JSON** to save a formatted copy of a valid report.
-The viewer suggests a name such as `scan_report_127_0_0_1_2026-12-11.json`
-using the target IP and scan date. If unavailable, it uses the original
-JSON filename when safe or `scan_report.json`.
-
-```bash
+```powershell
+python -m unittest discover -s tests
 cd web
-npm install
-npm run dev
+npm.cmd test
+npm.cmd run build
+npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
 ```
 
-Open the local URL printed by Vite, then select a report from `../reports/`.
+The last command is optional; open <http://127.0.0.1:4173> for the production
+preview. Python tests include temporary loopback sockets. The automated suites
+do not perform a full-range pass or replace the browser walkthrough.
 
----
+## Limits and next steps
 
-## Security Best Practices
+The browser integration was demonstrated on three temporary local ports, with
+in-memory test rules. A Windows refusal took about two seconds in a controlled
+check. Full-range duration and resource use remain unmeasured. Next priorities
+are measuring that workload, enriching Python-generated explanations and
+adding persistent browser regression tests. There is no CVE confirmation,
+service version detection or automatic remediation.
 
-### Ethical Guidelines
-
-| DO                   | DON'T                     |
-| -------------------- | ------------------------- |
-| Scan systems you own | Scan without permission   |
-| Test your network    | Attack production systems |
-| Use in CTF           | Unauthorized recon        |
-
-### Legal Considerations
-
-Unauthorized port scanning may violate laws and policies.
-
-**Always obtain permission before scanning.**
-
----
-
-## Roadmap
-
-### Version 1.1
-
-* Multi-threading
-* IP range scanning
-* Banner grabbing
-
-### Version 2.0
-
-* OS fingerprinting
-* Vulnerability integration
-* Web dashboard
-
----
-
-## Author
-
-**María Fernanda Quesada Vega**
-
-* Cybersecurity Enthusiast
-* Python Developer
-
----
-
-## License
-
-MIT License - see `LICENSE`
-
----
-
-**Made with Python and Security in mind**
-
+**Author:** María Fernanda Quesada Vega
